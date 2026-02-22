@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Pro Cube Timer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body {
+    margin: 0;
+    background: #121212;
+    color: #FFC857;
+    font-family: 'Segoe UI', sans-serif;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+    box-sizing: border-box;
+}
+
+#scramble {
+    font-size: clamp(16px, 4vw, 24px); /* responsive */
+    margin-top: 20px;
+    color: #E0E0E0;
+    letter-spacing: 2px;
+    text-align: center;
+    word-break: break-word;
+}
+
+#timer {
+    font-size: clamp(60px, 12vw, 140px); /* responsive */
+    margin-top: 40px;
+    user-select: none;
+    transition: color 0.3s ease, text-shadow 0.3s ease;
+}
+
+.hold {
+    color: #FF5C5C;
+    text-shadow: 0 0 20px #FF5C5C;
+}
+
+.ready {
+    color: #FFD369;
+    text-shadow: 0 0 20px #FFB347, 0 0 40px #FF8C00;
+}
+
+#stats {
+    margin-top: 30px;
+    font-size: clamp(14px, 4vw, 18px); /* responsive */
+    color: #B0B0B0;
+    text-align: center;
+}
+
+#times {
+    margin-top: 20px;
+    max-height: 30vh;
+    overflow-y: auto;
+    font-size: clamp(12px, 3vw, 16px); /* responsive */
+    padding-bottom: 20px;
+    color: #B0B0B0;
+    width: 90%;
+}
+
+#reset {
+    margin-top: 20px;
+    padding: 10px 22px;
+    font-size: clamp(14px, 4vw, 16px); /* responsive */
+    background: #FFB347;
+    color: #121212;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.3s ease;
+}
+
+#reset:hover {
+    background: #FFA500;
+}
+</style>
+</head>
+<body>
+
+<div id="scramble"></div>
+<div id="timer">0.000</div>
+
+<div id="stats">
+Best: -- | Average: --
+</div>
+
+<div id="times"></div>
+
+<button id="reset">Reset Session</button>
+
+<script>
+let timerDisplay = document.getElementById("timer");
+let scrambleDisplay = document.getElementById("scramble");
+let timesDisplay = document.getElementById("times");
+let statsDisplay = document.getElementById("stats");
+
+let startTime;
+let running = false;
+let ready = false;
+let holding = false;
+let holdTimeout;
+let times = [];
+
+function generateScramble() {
+    const moves = ["R","L","U","D","F","B"];
+    const modifiers = ["","'","2"];
+    let scramble = "";
+    let lastMove = "";
+    for (let i = 0; i < 20; i++) {
+        let move;
+        do { move = moves[Math.floor(Math.random()*moves.length)]; }
+        while (move === lastMove);
+        lastMove = move;
+        scramble += move + modifiers[Math.floor(Math.random()*3)] + " ";
+    }
+    scrambleDisplay.innerText = scramble;
+}
+
+function formatTime(ms) {
+    let totalSeconds = ms / 1000;
+    let minutes = Math.floor(totalSeconds / 60);
+    let seconds = (totalSeconds % 60).toFixed(3);
+    if (minutes > 0) {
+        if (seconds < 10) seconds = "0" + seconds;
+        return minutes + ":" + seconds;
+    }
+    return seconds;
+}
+
+function updateStats() {
+    if (times.length === 0) return;
+    let best = Math.min(...times);
+    let avg = times.reduce((a,b)=>a+b,0)/times.length;
+    statsDisplay.innerText = "Best: " + formatTime(best) + " | Average: " + formatTime(avg);
+}
+
+function startTimer() {
+    running = true;
+    startTime = Date.now();
+    function update() {
+        if (!running) return;
+        let time = Date.now() - startTime;
+        timerDisplay.innerText = formatTime(time);
+        requestAnimationFrame(update);
+    }
+    requestAnimationFrame(update);
+}
+
+function stopTimer() {
+    running = false;
+    let finalTime = Date.now() - startTime;
+    times.push(finalTime);
+    addTimeToList(finalTime);
+    updateStats();
+    generateScramble();
+}
+
+function addTimeToList(ms) {
+    let div = document.createElement("div");
+    div.innerText = times.length + ". " + formatTime(ms);
+    timesDisplay.prepend(div);
+    if (timesDisplay.children.length > 50) timesDisplay.removeChild(timesDisplay.lastChild);
+}
+
+function resetSession() {
+    times = [];
+    timesDisplay.innerHTML = "";
+    statsDisplay.innerText = "Best: -- | Average: --";
+    timerDisplay.innerText = "0.000";
+}
+
+function beginHold() {
+    if (running) {
+        stopTimer();
+        return;
+    }
+    if (!holding) {
+        holding = true;
+        timerDisplay.classList.add("hold");
+        holdTimeout = setTimeout(() => {
+            ready = true;
+            timerDisplay.classList.remove("hold");
+            timerDisplay.classList.add("ready");
+        }, 400);
+    }
+}
+
+function releaseHold() {
+    if (ready && !running) {
+        timerDisplay.classList.remove("ready");
+        startTimer();
+    }
+    holding = false;
+    ready = false;
+    timerDisplay.classList.remove("hold");
+    clearTimeout(holdTimeout);
+}
+
+// Keyboard support
+document.addEventListener("keydown", (e) => { if(e.code==="Space") beginHold(); });
+document.addEventListener("keyup", (e) => { if(e.code==="Space") releaseHold(); });
+
+// Touch / click support (mobile-friendly)
+document.addEventListener("mousedown", beginHold);
+document.addEventListener("mouseup", releaseHold);
+document.addEventListener("touchstart", (e) => { e.preventDefault(); beginHold(); });
+document.addEventListener("touchend", (e) => { e.preventDefault(); releaseHold(); });
+
+document.getElementById("reset").onclick = resetSession;
+
+generateScramble();
+</script>
+
+</body>
+</html>
